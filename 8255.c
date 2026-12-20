@@ -1,5 +1,5 @@
 /* Sharp MZ-80K, MZ-80A 8255 & MZ-700 implementation */
-/*      Tim Holyoake, August 2024 - August 2026      */
+/*     Tim Holyoake, August 2024 - December 2026     */
 
 #include "picomz.h"
 
@@ -169,6 +169,7 @@ void wr8255(uint16_t addr, uint8_t data)
 uint8_t rd8255(uint16_t addr)
 {
   uint8_t idx,retval;
+  static bool goaround=false,modified=false;
 
   switch (addr&0x0003) {           // addr is between 0xE000 and 0xE002
     case 0:// Read from portA static
@@ -177,8 +178,36 @@ uint8_t rd8255(uint16_t addr)
     case 1:// Port B is keyboard input
            idx=portA&0x0F;
            // 10 lines (KBDROWS) to strobe, so idx must be between 0 and 9
-           if (idx > 9) idx=9;
-           retval=processkey[idx];
+           if (idx>9) idx=9;
+           // The following code ensures that a SHIFT (etc.) modifier is always
+           // correctly accounted for. Handling is different on the MZ-80A
+           // as these are in column 0, whereas on the MZ-80K and MZ-700 they
+           // are in column 8. Without this code, modifiers can occassionally
+           // be missed, which is irritating! Note that a SHIFT cannot be
+           // detected by itself - a minor incompatibility for some games that
+           // rely on detecting a SHIFT key by itself. 
+           if (mzmodel!=MZ80A) {
+             if (idx>=8) goaround=false;
+             if (idx==8)
+               modified=((processkey[8]!=0xFF) ? true:false);
+             if (idx<8)
+               goaround=(((!modified)&&(processkey[8]!=0xFF)) ? true:false);
+           } 
+           else {
+             if (idx==0) {
+               goaround=false;
+               modified=((processkey[0]!=0xFF) ? true:false);
+             }
+             else 
+               goaround=(((!modified)&&(processkey[0]!=0xFF)) ? true:false);
+           }
+           // We have a modifier detected out of sequence, so ignore the
+           // current keypress and go around the idx loop again so that it is
+           // processed correctly.
+           if (goaround) 
+             retval=0xFF;
+           else
+             retval=processkey[idx];
            break;
     case 2:// Read upper 4 bits from portC 
            retval=portC&0x0F;          // Lower 4 bits returned unchanged

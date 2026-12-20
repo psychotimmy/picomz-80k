@@ -1,5 +1,5 @@
 /* Sharp MZ-80K, MZ-80A & MZ-700 emulator - keyboard */
-/*     Tim Holyoake, August 2024 - October 2026      */
+/*     Tim Holyoake, August 2024 - December 2026     */
 
 #include "picomz.h"
 
@@ -85,6 +85,42 @@
 //               NP  --- NP  --- NP  NP  NP  NP
 // Row 9         .   --- 3   --- 6   -   9   +  
 
+// Sharp MZ-700 keyboard map, taken from the MZ-700 owner's manual
+
+// Key data bit  0   1   2   3   4   5   6   7  
+//          hex  01  02  04  08  10  20  40  80
+//             The key data bit is 0 if pressed
+
+//               ---         --- ---     --- ---
+// Row 0         CR  :   ;   --- ALP v   GPH ---
+
+//               --- --- ---                  
+// Row 1         --- --- --- )   (   @   Z   Y 
+
+//                                            
+// Row 2         X   W   V   U   T   S   R   Q  
+
+//                                            
+// Row 3         P   O   N   M   L   K   J   I
+
+//                                            
+// Row 4         A   B   C   D   E   F   G   H                           
+
+//                                            
+// Row 5         8   7   6   5   4   3   2   1
+
+//                                             
+// Row 6         .   ,   9   0   SPC -   ^   \
+
+//                                              
+// Row 7         /   ?   LC  RC  DWN UPC DEL INS
+
+//               --- --- --- --- --- --- --- ---
+// Row 8         SHF --- --- --- --- --- CTL BRK
+
+//               --- --- --- F10 F9  F8  F7  F6 
+// Row 9         --- --- --- F5  F4  F3  F2  F1 
+
 static uint8_t smlcapled=0;             // SML/CAPS toggle 
 static int16_t tfno=0;                  // Current tape file number
 static bool tfwd=true;                  // Tape direction - true = forwards
@@ -158,7 +194,7 @@ void mzrptkey(void)
 static void process_kbd_report(hid_keyboard_report_t const *report)
 {
 
-  bool kbdchanged=false;
+  bool kbdchanged=false, modchanged=false;
 
   // Did the status of the Num Lock key change ?
   if (report->keycode[0] == 0x53) 
@@ -210,28 +246,30 @@ static void process_kbd_report(hid_keyboard_report_t const *report)
 
   // Clear the repeat modifier code if it has changed
   if (report->modifier != rptmodifier) {
-    kbdchanged=true;
+    modchanged=true;
     rptmodifier=0x00;
   }
 
-  if (kbdchanged) {
+  if (kbdchanged || modchanged) {
     // Reset processkey array if the keyboard has changed
     memset(processkey,0xFF,KBDROWS);
    
     // New keypress, so restart the timer and pass the new modifier
     // and key on for processing
-    rptcode=report->keycode[0];   // Store new key for possible repeat
-    rptmodifier=report->modifier; // Store (new) modifier for possible repeat
+    if (kbdchanged)
+      rptcode=report->keycode[0];   // Store new key for possible repeat
+    if (modchanged)
+      rptmodifier=report->modifier; // Store (new) modifier for possible repeat
     rpttime=to_ms_since_boot(get_absolute_time())+MZ_KEY_REPEAT_INIT;   
-                                  // Repeat key if initially held for 
-                                  // MZ_KEY_REPEAT_INIT milliseconds
+                                    // Repeat key if initially held for 
+                                    // MZ_KEY_REPEAT_INIT milliseconds
     // We have a keypress to pass to the MZ-80K / MZ-80A / MZ-700
     if (mzmodel == MZ80K)
-      mzhidmapkey80k(report->keycode[0],report->modifier);
+      mzhidmapkey80k(rptcode,rptmodifier);
     else if (mzmodel == MZ80A)
-      mzhidmapkey80a(report->keycode[0],report->modifier);
+      mzhidmapkey80a(rptcode,rptmodifier);
     else
-      mzhidmapkey700(report->keycode[0],report->modifier);
+      mzhidmapkey700(rptcode,rptmodifier);
   }
 
   return;
@@ -498,12 +536,14 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
 
       // 0x53 - NUM LOCK -  is dealt with before this function is called
 
-      case 0x54: processkey[7]=0x10^0xFF; ///
+      case 0x54: processkey[8]=0xFF;
+                 processkey[7]=0x10^0xFF; ///
                  break;
       case 0x55: processkey[8]=0x01^0xFF; //*
                  processkey[2]=0x20^0xFF;
                  break;
-      case 0x56: processkey[0]=0x20^0xFF; //-
+      case 0x56: processkey[8]=0xFF;
+                 processkey[0]=0x20^0xFF; //-
                  break;
       case 0x57: processkey[8]=0x01^0xFF; //+
                  processkey[0]=0x20^0xFF;
@@ -576,7 +616,6 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
                  break;
 
       default:   break;                   // Ignore unmapped keys
-
     }
   }
 
@@ -668,7 +707,8 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
       case 0x1f: processkey[8]=0x01^0xFF; //"
                  processkey[1]=0x01^0xFF;
                  break;
-      case 0x20: processkey[4]=0x20^0xFF; //£
+      case 0x20: processkey[8]=0xFF;
+                 processkey[4]=0x20^0xFF; //£
                  break;
       case 0x21: processkey[8]=0x01^0xFF; //$
                  processkey[1]=0x02^0xFF;
@@ -695,7 +735,8 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
                  break;
       case 0x2a: processkey[8]=0x02^0xFF; //<DEL>   (USB backspace)
                  break;
-      case 0x2c: processkey[9]=0x02^0xFF; //<SPACE>
+      case 0x2c: processkey[8]=0xFF;
+                 processkey[9]=0x02^0xFF; //<SPACE>
                  break;
       case 0x2e: processkey[8]=0x01^0xFF; //+
                  processkey[0]=0x20^0xFF;
@@ -740,8 +781,7 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
                  tfno=0;
                  break;
 
-      default:   processkey[8]=0x01^0xFF; // Default is to send SHIFT key only
-                 break;
+      default:   break;  // Ignore unmapped keys
     }
   }
 
@@ -804,7 +844,7 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
       case 0x05: processkey[9]=0x80^0xFF; //B - Graphics 25
                  break;
   
-      default:   break;
+      default:   break;  // Ignore unmapped keys
     }
   }
 
@@ -891,7 +931,7 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
                  processkey[8]=0x01^0xFF; 
                  break;
   
-      default:   break;
+      default:   break;  // Ignore unmapped keys
     }
   }
 
@@ -907,7 +947,8 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
                  break;
       case 0x15: processkey[8]=0x20^0xFF; //right <SHIFT> (ctrl R)
                  break;
-      default:   break;
+
+      default:   break;  // Ignore unmapped keys
     }
   }
 
@@ -1186,7 +1227,6 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
                  break;
 
       default:   break;                   // Ignore unmapped keys
-
     }
   }
 
@@ -1287,7 +1327,8 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
       case 0x22: processkey[0]=0x01^0xFF; //%
                  processkey[3]=0x40^0xFF;
                  break;
-      case 0x23: processkey[6]=0x80^0xFF; //^ (shifted 6 - ^ on USB kbd)
+      case 0x23: processkey[0]=0xFF;
+                 processkey[6]=0x80^0xFF; //^ (shifted 6 - ^ on USB kbd)
                  break;
       case 0x24: processkey[0]=0x01^0xFF; //&
                  processkey[3]=0x80^0xFF;
@@ -1301,13 +1342,16 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
       case 0x27: processkey[0]=0x01^0xFF; //)
                  processkey[5]=0x40^0xFF;
                  break;
-      case 0x28: processkey[7]=0x08^0xFF; //<CR>    (USB return key)
+      case 0x28: processkey[0]=0xFF;
+                 processkey[7]=0x08^0xFF; //<CR>    (USB return key)
                  break;
       case 0x29: processkey[0]=0x02^0xFF; //<GRAPH> toggle (USB ESC key)
                  break;                   
-      case 0x2a: processkey[1]=0x04^0xFF; //<DEL>   (USB backspace)
+      case 0x2a: processkey[0]=0xFF;
+                 processkey[1]=0x04^0xFF; //<DEL>   (USB backspace)
                  break;
-      case 0x2c: processkey[4]=0x01^0xFF; //<SPACE>
+      case 0x2c: processkey[0]=0xFF;
+                 processkey[4]=0x01^0xFF; //<SPACE>
                  break;
       case 0x2d: processkey[0]=0x01^0xFF; //_
                  processkey[5]=0x80^0xFF;
@@ -1324,9 +1368,11 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
       case 0x32: processkey[0]=0x01^0xFF;  //~
                  processkey[6]=0x80^0xFF;  
                  break;
-      case 0x33: processkey[6]=0x08^0xFF; //:
+      case 0x33: processkey[0]=0xFF;
+                 processkey[6]=0x08^0xFF; //:
                  break;
-      case 0x34: processkey[6]=0x10^0xFF; //@
+      case 0x34: processkey[0]=0xFF;
+                 processkey[6]=0x10^0xFF; //@
                  break;
       case 0x36: processkey[0]=0x01^0xFF; //< 
                  processkey[5]=0x02^0xFF;
@@ -1356,8 +1402,8 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
       case 0x64: processkey[0]=0x01^0xFF; //|
                  processkey[7]=0x40^0xFF;
                  break;
-      default:   processkey[0]=0x01^0xFF; // Default is to send SHIFT only
-                 break;
+
+      default:   break;  // Ignore unmapped keys
     }
   }
 
@@ -1453,8 +1499,7 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
                  processkey[6]=0x10^0xFF;
                  break;
 
-      default:   processkey[0]=0x80^0xFF; //Default is to send CTRL only
-                 break;
+      default:   break; // Ignore unmapped keys
     }
   }
 
@@ -1756,7 +1801,6 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
                  break;
 
       default:   break;                   // Ignore unmapped keys
-
     }
   }
 
@@ -1857,7 +1901,8 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
       case 0x22: processkey[8]=0xFE; //%
                  processkey[5]=0xF7;
                  break;
-      case 0x23: processkey[6]=0xBF; //up arrow (shifted 6 - ^ on USB kbd)
+      case 0x23: processkey[8]=0xFF;
+                 processkey[6]=0xBF; //up arrow (shifted 6 - ^ on USB kbd)
                  break;
       case 0x24: processkey[8]=0xFE; //&
                  processkey[5]=0xFB;
@@ -1871,14 +1916,18 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
       case 0x27: processkey[8]=0xFE; //)
                  processkey[6]=0xFB;
                  break;
-      case 0x28: processkey[0]=0xFE; //<CR>    (USB return key)
+      case 0x28: processkey[8]=0xFF;
+                 processkey[0]=0xFE; //<CR>    (USB return key)
                  break;
-      case 0x2a: processkey[7]=0xBF; //<DEL>   (USB backspace)
+      case 0x2a: processkey[8]=0xFF;
+                 processkey[7]=0xBF; //<DEL>   (USB backspace)
                  break;
-      case 0x2b: processkey[0]=0xBF; //<GRAPH> (USB tab key)
+      case 0x2b: processkey[8]=0xFF;
+                 processkey[0]=0xBF; //<GRAPH> (USB tab key)
                  graphmode=true;     //If true, CAPS LOCK always sets ALPHA
                  break;
-      case 0x2c: processkey[6]=0xEF; //<SPACE>
+      case 0x2c: processkey[8]=0xFF;
+                 processkey[6]=0xEF; //<SPACE>
                  break;
       case 0x2d: processkey[8]=0xFE; //(USB underscore _ = MZ700 pi)
                  processkey[6]=0xF7;
@@ -1895,11 +1944,14 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
       case 0x32: processkey[8]=0xFE;  //~
                  processkey[6]=0xBF;  
                  break;
-      case 0x33: processkey[0]=0xFD; //:
+      case 0x33: processkey[8]=0xFF;
+                 processkey[0]=0xFD; //:
                  break;
-      case 0x34: processkey[1]=0xDF; //@
+      case 0x34: processkey[8]=0xFF;
+                 processkey[1]=0xDF; //@
                  break;
-      case 0x35: processkey[0]=0xDF; //down arrow
+      case 0x35: processkey[8]=0xFF;
+                 processkey[0]=0xDF; //down arrow
                  break;
       case 0x36: processkey[8]=0xFE; //< 
                  processkey[6]=0xFD;
@@ -1907,7 +1959,8 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
       case 0x37: processkey[8]=0xFE; //>
                  processkey[6]=0xFE;
                  break;
-      case 0x38: processkey[7]=0xFD; //?
+      case 0x38: processkey[8]=0xFF;
+                 processkey[7]=0xFD; //?
                  break;
 
       case 0x3a: //USB shift F1 = fast .mzf load
@@ -1963,8 +2016,8 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
       case 0x64: processkey[8]=0xFE; // | (USB pipe symbol |, shift \)
                  processkey[6]=0x7F;
                  break;
-      default:   processkey[8]=0xFE; // Just send the modifier key
-                 break;
+
+      default:   break;              // Ignore unmapped keys
     }
   }
 
@@ -2060,8 +2113,7 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
                  reset_tape(); 
                  break;
 
-      default:   processkey[8]=0xBF; // Just send the modifier key
-                 break;
+      default:   break;              // Ignore unmapped keys
     }
   }
 
