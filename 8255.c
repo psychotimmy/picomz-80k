@@ -186,28 +186,34 @@ uint8_t rd8255(uint16_t addr)
            // be missed, which is irritating! Note that a SHIFT cannot be
            // detected by itself - a minor incompatibility for some games that
            // rely on detecting a SHIFT key by itself. 
-           if (mzmodel!=MZ80A) {
+           if (mzmodel==MZ700) {
              if (idx>=8) goaround=false;
              if (idx==8)
-               modified=((processkey[8]!=0xFF) ? true:false);
+               modified=((processkey[8]==0xFE||processkey[8]==0xBF)?true:false);
              if (idx<8)
-               goaround=(((!modified)&&(processkey[8]!=0xFF)) ? true:false);
+               goaround=(((!modified)&&(processkey[8]!=0xFF))?true:false);
            } 
-           else {
+           if (mzmodel==MZ80K) {
+             if (idx>=8) goaround=false;
+             if (idx==8)
+               modified=((processkey[8]==0xFE||processkey[8]==0xDF)?true:false);
+             if (idx<8)
+               goaround=(((!modified)&&(processkey[8]!=0xFF))?true:false);
+           } 
+           if (mzmodel==MZ80A) {
              if (idx==0) {
                goaround=false;
-               modified=((processkey[0]!=0xFF) ? true:false);
+               modified=((processkey[0]==0xFE||
+                          processkey[0]==0xFD||
+                          processkey[0]==0x7F)?true:false);
              }
              else 
-               goaround=(((!modified)&&(processkey[0]!=0xFF)) ? true:false);
+               goaround=(((!modified)&&(processkey[0]!=0xFF))?true:false);
            }
            // We have a modifier detected out of sequence, so ignore the
            // current keypress and go around the idx loop again so that it is
            // processed correctly.
-           if (goaround) 
-             retval=0xFF;
-           else
-             retval=processkey[idx];
+           retval=(goaround?0xFF:processkey[idx]);
            break;
     case 2:// Read upper 4 bits from portC 
            retval=portC&0x0F;          // Lower 4 bits returned unchanged
