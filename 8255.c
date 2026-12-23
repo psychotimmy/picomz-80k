@@ -169,7 +169,7 @@ void wr8255(uint16_t addr, uint8_t data)
 uint8_t rd8255(uint16_t addr)
 {
   uint8_t idx,retval;
-  static bool goaround=false,modified=false;
+  static bool goaround,modified;
 
   switch (addr&0x0003) {           // addr is between 0xE000 and 0xE002
     case 0:// Read from portA static
@@ -185,20 +185,35 @@ uint8_t rd8255(uint16_t addr)
            // are in column 8. Without this code, modifiers can occassionally
            // be missed, which is irritating! Note that a SHIFT cannot be
            // detected by itself - a minor incompatibility for some games that
-           // rely on detecting a SHIFT key by itself. 
+           // rely on detecting a SHIFT key by itself. The left and right USB
+           // menu keys allow a SHIFT to be sent to such games (December 2026).
            if (mzmodel==MZ700) {
-             if (idx>=8) goaround=false;
-             if (idx==8)
+             if (idx>8) {
+               modified=false;
+               goaround=false;
+             }
+             if (idx==8) {
                modified=((processkey[8]==0xFE||processkey[8]==0xBF)?true:false);
+               goaround=false;
+             }
              if (idx<8)
-               goaround=(((!modified)&&(processkey[8]!=0xFF))?true:false);
+               goaround=(((!modified)&&
+                          (processkey[8]==0xFE||
+                           processkey[8]==0xBF))?true:false);
            } 
            if (mzmodel==MZ80K) {
-             if (idx>=8) goaround=false;
-             if (idx==8)
+             if (idx>8) {
+               modified=false;
+               goaround=false;
+             }
+             if (idx==8) {
                modified=((processkey[8]==0xFE||processkey[8]==0xDF)?true:false);
+               goaround=false;
+             }
              if (idx<8)
-               goaround=(((!modified)&&(processkey[8]!=0xFF))?true:false);
+               goaround=(((!modified)&&
+                          (processkey[8]==0xFE||
+                           processkey[8]==0xDF))?true:false);
            } 
            if (mzmodel==MZ80A) {
              if (idx==0) {
@@ -208,9 +223,12 @@ uint8_t rd8255(uint16_t addr)
                           processkey[0]==0x7F)?true:false);
              }
              else 
-               goaround=(((!modified)&&(processkey[0]!=0xFF))?true:false);
+               goaround=(((!modified)&&
+                          (processkey[0]==0xFE||
+                           processkey[0]==0xFD||
+                           processkey[0]==0x7F))?true:false);
            }
-           // We have a modifier detected out of sequence, so ignore the
+           // If we have a modifier detected out of sequence, ignore the
            // current keypress and go around the idx loop again so that it is
            // processed correctly.
            retval=(goaround?0xFF:processkey[idx]);
