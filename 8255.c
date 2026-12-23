@@ -192,11 +192,11 @@ uint8_t rd8255(uint16_t addr)
                modified=false;
                goaround=false;
              }
-             if (idx==8) {
+             else if (idx==8) {
                modified=((processkey[8]==0xFE||processkey[8]==0xBF)?true:false);
                goaround=false;
              }
-             if (idx<8)
+             else
                goaround=(((!modified)&&
                           (processkey[8]==0xFE||
                            processkey[8]==0xBF))?true:false);
@@ -206,11 +206,11 @@ uint8_t rd8255(uint16_t addr)
                modified=false;
                goaround=false;
              }
-             if (idx==8) {
+             else if (idx==8) {
                modified=((processkey[8]==0xFE||processkey[8]==0xDF)?true:false);
                goaround=false;
              }
-             if (idx<8)
+             else
                goaround=(((!modified)&&
                           (processkey[8]==0xFE||
                            processkey[8]==0xDF))?true:false);
@@ -231,7 +231,7 @@ uint8_t rd8255(uint16_t addr)
            // If we have a modifier detected out of sequence, ignore the
            // current keypress and go around the idx loop again so that it is
            // processed correctly.
-           retval=(goaround?0xFF:processkey[idx]);
+           retval=goaround?0xFF:processkey[idx];
            break;
     case 2:// Read upper 4 bits from portC 
            retval=portC&0x0F;          // Lower 4 bits returned unchanged
