@@ -201,7 +201,7 @@ uint8_t rd8255(uint16_t addr)
                           (processkey[8]==0xFE||
                            processkey[8]==0xBF))?true:false);
            } 
-           if (mzmodel==MZ80K) {
+           else if (mzmodel==MZ80K) {
              if (idx>8) {
                modified=false;
                goaround=false;
@@ -215,7 +215,7 @@ uint8_t rd8255(uint16_t addr)
                           (processkey[8]==0xFE||
                            processkey[8]==0xDF))?true:false);
            } 
-           if (mzmodel==MZ80A) {
+           else {          // mzmodel==MZ80A
              if (idx==0) {
                goaround=false;
                modified=((processkey[0]==0xFE||
@@ -234,10 +234,10 @@ uint8_t rd8255(uint16_t addr)
            retval=goaround?0xFF:processkey[idx];
            break;
     case 2:// Read upper 4 bits from portC 
-           retval=portC&0x0F;          // Lower 4 bits returned unchanged
+           retval=portC&0x0F;        // Lower 4 bits returned unchanged
            retval|=cmotor?0x10:0x00; // Cassette motor (off=0x00,on=0x10)
            retval|=cread()?0x20:0x00;// Next bit read from tape  (1=0x20)
-                                       //                          (0=0x00)
+                                     //                          (0=0x00)
            retval|=cblink?0x40:0x00; // Blink cursor (false=off, true=on)
            retval|=vblank?0x80:0x00; // /V-BLANK status
            break;
