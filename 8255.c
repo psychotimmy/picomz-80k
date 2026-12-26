@@ -235,11 +235,11 @@ uint8_t rd8255(uint16_t addr)
            break;
     case 2:// Read upper 4 bits from portC 
            retval=portC&0x0F;          // Lower 4 bits returned unchanged
-           retval|=(cmotor?0x10:0x00); // Cassette motor (off=0x00,on=0x10)
-           retval|=(cread()?0x20:0x00);// Next bit read from tape  (1=0x20)
+           retval|=cmotor?0x10:0x00; // Cassette motor (off=0x00,on=0x10)
+           retval|=cread()?0x20:0x00;// Next bit read from tape  (1=0x20)
                                        //                          (0=0x00)
-           retval|=(cblink?0x40:0x00); // Blink cursor (false=off, true=on)
-           retval|=(vblank?0x80:0x00); // /V-BLANK status
+           retval|=cblink?0x40:0x00; // Blink cursor (false=off, true=on)
+           retval|=vblank?0x80:0x00; // /V-BLANK status
            break;
     default:// Error - return 0xC7 (shouldn't be possible to get here)
            retval=0xC7;
