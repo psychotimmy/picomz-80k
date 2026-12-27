@@ -952,6 +952,10 @@ void mzhidmapkey80k(uint8_t usbk0, uint8_t modifier)
     }
   }
 
+  /* Use Windows / Menu keys as standalone shifts - game compatibility */
+  if (modifier==0x08) processkey[8]=0xFE;  // Left Shift
+  if (modifier==0x80) processkey[8]=0xDF;  // Right Shift
+
   return;
 }
 
@@ -1393,7 +1397,7 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
                  tfno=0;
                  break;
 
-      /* Non-standard MZ-80K keys need to be somewhere ! */
+      /* Non-standard MZ-80A keys need to be somewhere ! */
 
       case 0x54: processkey[0]=0x01^0xFF; // <- (USB keypad shift /)
                  processkey[6]=0x02^0xFF;
@@ -1502,6 +1506,9 @@ void mzhidmapkey80a(uint8_t usbk0, uint8_t modifier)
       default:   break; // Ignore unmapped keys
     }
   }
+
+  /* Use Windows / Menu keys as standalone shifts - game compatibility */
+  if ((modifier==0x08)||(modifier==0x80)) processkey[0]=0xFE;  // Shift
 
   return;
 }
@@ -2116,6 +2123,9 @@ void mzhidmapkey700(uint8_t usbk0, uint8_t modifier)
       default:   break;              // Ignore unmapped keys
     }
   }
+
+  /* Use Windows / Menu keys as standalone shifts - game compatibility */
+  if ((modifier==0x08)||(modifier==0x80)) processkey[8]=0xFE;  // Shift
 
   return;
 }

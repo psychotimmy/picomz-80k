@@ -517,9 +517,9 @@ int __no_inline_not_in_flash_func (main) (void)
     switch (mzmodel) {
       case MZ700: busy_wait_at_least_cycles(89);
                   break; 
-      case MZ80K: busy_wait_at_least_cycles(104);
+      case MZ80K: busy_wait_at_least_cycles(108);
                   break;
-      case MZ80A: busy_wait_at_least_cycles(93);
+      case MZ80A: busy_wait_at_least_cycles(100);
                   break;
     }
     #endif
@@ -537,9 +537,9 @@ int __no_inline_not_in_flash_func (main) (void)
     switch (mzmodel) {
       case MZ700: busy_wait_at_least_cycles(117);
                   break; 
-      case MZ80K: busy_wait_at_least_cycles(46);
+      case MZ80K: busy_wait_at_least_cycles(55);
                   break;
-      case MZ80A: busy_wait_at_least_cycles(44);
+      case MZ80A: busy_wait_at_least_cycles(58);
                   break;
     }
     #endif

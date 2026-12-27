@@ -169,7 +169,7 @@ void wr8255(uint16_t addr, uint8_t data)
 uint8_t rd8255(uint16_t addr)
 {
   uint8_t idx,retval;
-  static bool goaround=false,modified=false;
+  static bool goaround,modified;
 
   switch (addr&0x0003) {           // addr is between 0xE000 and 0xE002
     case 0:// Read from portA static
@@ -185,37 +185,61 @@ uint8_t rd8255(uint16_t addr)
            // are in column 8. Without this code, modifiers can occassionally
            // be missed, which is irritating! Note that a SHIFT cannot be
            // detected by itself - a minor incompatibility for some games that
-           // rely on detecting a SHIFT key by itself. 
-           if (mzmodel!=MZ80A) {
-             if (idx>=8) goaround=false;
-             if (idx==8)
-               modified=((processkey[8]!=0xFF) ? true:false);
-             if (idx<8)
-               goaround=(((!modified)&&(processkey[8]!=0xFF)) ? true:false);
+           // rely on detecting a SHIFT key by itself. The left and right USB
+           // menu keys allow a SHIFT to be sent to such games (December 2026).
+           if (mzmodel==MZ700) {
+             if (idx>8) {
+               modified=false;
+               goaround=false;
+             }
+             else if (idx==8) {
+               modified=((processkey[8]==0xFE||processkey[8]==0xBF)?true:false);
+               goaround=false;
+             }
+             else
+               goaround=(((!modified)&&
+                          (processkey[8]==0xFE||
+                           processkey[8]==0xBF))?true:false);
            } 
-           else {
+           else if (mzmodel==MZ80K) {
+             if (idx>8) {
+               modified=false;
+               goaround=false;
+             }
+             else if (idx==8) {
+               modified=((processkey[8]==0xFE||processkey[8]==0xDF)?true:false);
+               goaround=false;
+             }
+             else
+               goaround=(((!modified)&&
+                          (processkey[8]==0xFE||
+                           processkey[8]==0xDF))?true:false);
+           } 
+           else {          // mzmodel==MZ80A
              if (idx==0) {
                goaround=false;
-               modified=((processkey[0]!=0xFF) ? true:false);
+               modified=((processkey[0]==0xFE||
+                          processkey[0]==0xFD||
+                          processkey[0]==0x7F)?true:false);
              }
              else 
-               goaround=(((!modified)&&(processkey[0]!=0xFF)) ? true:false);
+               goaround=(((!modified)&&
+                          (processkey[0]==0xFE||
+                           processkey[0]==0xFD||
+                           processkey[0]==0x7F))?true:false);
            }
-           // We have a modifier detected out of sequence, so ignore the
+           // If we have a modifier detected out of sequence, ignore the
            // current keypress and go around the idx loop again so that it is
            // processed correctly.
-           if (goaround) 
-             retval=0xFF;
-           else
-             retval=processkey[idx];
+           retval=goaround?0xFF:processkey[idx];
            break;
     case 2:// Read upper 4 bits from portC 
-           retval=portC&0x0F;          // Lower 4 bits returned unchanged
-           retval|=(cmotor?0x10:0x00); // Cassette motor (off=0x00,on=0x10)
-           retval|=(cread()?0x20:0x00);// Next bit read from tape  (1=0x20)
-                                       //                          (0=0x00)
-           retval|=(cblink?0x40:0x00); // Blink cursor (false=off, true=on)
-           retval|=(vblank?0x80:0x00); // /V-BLANK status
+           retval=portC&0x0F;        // Lower 4 bits returned unchanged
+           retval|=cmotor?0x10:0x00; // Cassette motor (off=0x00,on=0x10)
+           retval|=cread()?0x20:0x00;// Next bit read from tape  (1=0x20)
+                                     //                          (0=0x00)
+           retval|=cblink?0x40:0x00; // Blink cursor (false=off, true=on)
+           retval|=vblank?0x80:0x00; // /V-BLANK status
            break;
     default:// Error - return 0xC7 (shouldn't be possible to get here)
            retval=0xC7;
